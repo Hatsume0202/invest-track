@@ -4,6 +4,7 @@ import Dashboard from './components/Dashboard';
 import Portfolio from './components/Portfolio';
 import Transactions from './components/Transactions';
 import Analytics from './components/Analytics';
+import { PortfolioProvider } from './context/PortfolioContext';
 
 const tabs = [
   { id: 'dashboard', label: 'Dashboard' },
@@ -24,14 +25,16 @@ function App() {
   const ActiveComponent = tabComponents[activeTab];
 
   return (
-    <Layout tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab}>
-      <div
-        key={activeTab}
-        className="animate-fadeIn"
-      >
-        <ActiveComponent />
-      </div>
-    </Layout>
+    <PortfolioProvider>
+      <Layout tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab}>
+        <div
+          key={activeTab}
+          className="animate-fadeIn"
+        >
+          <ActiveComponent />
+        </div>
+      </Layout>
+    </PortfolioProvider>
   );
 }
 
