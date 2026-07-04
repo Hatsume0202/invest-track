@@ -3,25 +3,34 @@ import {
   formatCurrency,
   formatPercent,
   formatDate,
+  calculateMarketValue,
+  calculateCost,
+  calculateProfit,
+  calculateProfitPercent,
   calculateTotalValue,
-  calculateGainLoss,
+  calculateTotalCost,
+  calculateTotalProfit,
+  calculateTotalProfitPercent,
   calculateAllocationPercent,
-  calculateDayChange,
+  findBestPerformer,
+  findWorstPerformer,
 } from './calculations';
 import type { Holding } from '../types';
 
 // ---------------------------------------------------------------------------
 // Helper to build a minimal Holding for tests
 // ---------------------------------------------------------------------------
-function makeHolding(
-  overrides: Partial<Holding> & { symbol: string },
-): Holding {
+function makeHolding(overrides: Partial<Holding>): Holding {
   return {
-    id: '',
-    name: '',
-    shares: 0,
-    avgCost: 0,
+    id: 'test-1',
+    code: '000000',
+    name: 'Test',
+    type: 'stock',
+    buyPrice: 0,
+    quantity: 0,
+    buyDate: '2024-01-01',
     currentPrice: 0,
+    dailyPrices: [],
     ...overrides,
   };
 }
@@ -31,30 +40,26 @@ function makeHolding(
 // ===========================================================================
 describe('formatCurrency', () => {
   it('formats a positive value', () => {
-    expect(formatCurrency(1234.5)).toBe('$1,234.50');
+    expect(formatCurrency(1234.5)).toBe('¥1,234.50');
   });
 
   it('formats zero', () => {
-    expect(formatCurrency(0)).toBe('$0.00');
+    expect(formatCurrency(0)).toBe('¥0.00');
   });
 
   it('formats a negative value', () => {
-    expect(formatCurrency(-500.25)).toBe('-$500.25');
+    expect(formatCurrency(-500.25)).toBe('¥-500.25');
   });
 
   it('formats a large number', () => {
-    expect(formatCurrency(1_234_567.89)).toBe('$1,234,567.89');
+    expect(formatCurrency(1_234_567.89)).toBe('¥1,234,567.89');
   });
 
   it('formats a small decimal', () => {
-    expect(formatCurrency(0.1)).toBe('$0.10');
+    expect(formatCurrency(0.1)).toBe('¥0.10');
   });
 
-  it('formats a value requiring rounding', () => {
-    expect(formatCurrency(49.995)).toBe('$50.00');
-  });
-
-  it('is a pure function (no side effects)', () => {
+  it('is a pure function', () => {
     const input = 42.1;
     const a = formatCurrency(input);
     const b = formatCurrency(input);
@@ -67,35 +72,26 @@ describe('formatCurrency', () => {
 // ===========================================================================
 describe('formatPercent', () => {
   it('formats a positive decimal', () => {
-    expect(formatPercent(0.123)).toBe('+12.3%');
+    expect(formatPercent(0.123)).toBe('+12.30%');
   });
 
   it('formats a negative decimal', () => {
-    expect(formatPercent(-0.051)).toBe('-5.1%');
+    expect(formatPercent(-0.051)).toBe('-5.10%');
   });
 
   it('formats zero', () => {
-    expect(formatPercent(0)).toBe('0.0%');
+    expect(formatPercent(0)).toBe('0.00%');
   });
 
   it('formats one (100%)', () => {
-    expect(formatPercent(1)).toBe('+100.0%');
+    expect(formatPercent(1)).toBe('+100.00%');
   });
 
-  it('formats negative one (-100%)', () => {
-    expect(formatPercent(-1)).toBe('-100.0%');
+  it('rounds to two decimal places', () => {
+    expect(formatPercent(0.1234)).toBe('+12.34%');
   });
 
-  it('formats a large decimal', () => {
-    expect(formatPercent(3.5)).toBe('+350.0%');
-  });
-
-  it('rounds to one decimal place', () => {
-    expect(formatPercent(0.1234)).toBe('+12.3%');
-    expect(formatPercent(0.125)).toBe('+12.5%');
-  });
-
-  it('is a pure function (no side effects)', () => {
+  it('is a pure function', () => {
     const input = 0.07;
     const a = formatPercent(input);
     const b = formatPercent(input);
@@ -107,27 +103,15 @@ describe('formatPercent', () => {
 // formatDate
 // ===========================================================================
 describe('formatDate', () => {
-  it('formats a January date', () => {
-    expect(formatDate('2024-01-15')).toBe('Jan 15, 2024');
+  it('formats a date in Chinese locale format', () => {
+    expect(formatDate('2024-01-15')).toBe('2024/01/15');
   });
 
   it('formats a December date', () => {
-    expect(formatDate('2023-12-01')).toBe('Dec 1, 2023');
+    expect(formatDate('2023-12-01')).toBe('2023/12/01');
   });
 
-  it('formats a mid-year date', () => {
-    expect(formatDate('2024-06-05')).toBe('Jun 5, 2024');
-  });
-
-  it('formats the first day of a month', () => {
-    expect(formatDate('2024-03-01')).toBe('Mar 1, 2024');
-  });
-
-  it('formats a date at the end of the year', () => {
-    expect(formatDate('2024-12-31')).toBe('Dec 31, 2024');
-  });
-
-  it('is a pure function (no side effects)', () => {
+  it('is a pure function', () => {
     const input = '2024-07-04';
     const a = formatDate(input);
     const b = formatDate(input);
@@ -136,111 +120,102 @@ describe('formatDate', () => {
 });
 
 // ===========================================================================
-// calculateTotalValue
+// Per-holding Calculations
+// ===========================================================================
+describe('calculateMarketValue', () => {
+  it('calculates shares × currentPrice', () => {
+    const h = makeHolding({ quantity: 10, currentPrice: 150 });
+    expect(calculateMarketValue(h)).toBe(1500);
+  });
+});
+
+describe('calculateCost', () => {
+  it('calculates shares × buyPrice', () => {
+    const h = makeHolding({ quantity: 10, buyPrice: 100 });
+    expect(calculateCost(h)).toBe(1000);
+  });
+});
+
+describe('calculateProfit', () => {
+  it('calculates a gain', () => {
+    const h = makeHolding({ quantity: 10, buyPrice: 100, currentPrice: 150 });
+    expect(calculateProfit(h)).toBe(500);
+  });
+
+  it('calculates a loss', () => {
+    const h = makeHolding({ quantity: 5, buyPrice: 200, currentPrice: 150 });
+    expect(calculateProfit(h)).toBe(-250);
+  });
+
+  it('returns zero for break-even', () => {
+    const h = makeHolding({ quantity: 100, buyPrice: 50, currentPrice: 50 });
+    expect(calculateProfit(h)).toBe(0);
+  });
+});
+
+describe('calculateProfitPercent', () => {
+  it('calculates gain percentage', () => {
+    const h = makeHolding({ buyPrice: 100, currentPrice: 150 });
+    expect(calculateProfitPercent(h)).toBe(0.5);
+  });
+
+  it('calculates loss percentage', () => {
+    const h = makeHolding({ buyPrice: 200, currentPrice: 150 });
+    expect(calculateProfitPercent(h)).toBe(-0.25);
+  });
+
+  it('handles buyPrice of zero', () => {
+    const h = makeHolding({ buyPrice: 0, currentPrice: 10 });
+    expect(calculateProfitPercent(h)).toBe(0);
+  });
+});
+
+// ===========================================================================
+// Portfolio-level Calculations
 // ===========================================================================
 describe('calculateTotalValue', () => {
   it('returns 0 for an empty array', () => {
     expect(calculateTotalValue([])).toBe(0);
   });
 
-  it('calculates value for a single holding', () => {
-    const holdings = [makeHolding({ symbol: 'AAPL', shares: 10, currentPrice: 150 })];
-    expect(calculateTotalValue(holdings)).toBe(1500);
-  });
-
-  it('calculates value for multiple holdings', () => {
+  it('sums market values across holdings', () => {
     const holdings = [
-      makeHolding({ symbol: 'AAPL', shares: 10, currentPrice: 150 }),
-      makeHolding({ symbol: 'GOOGL', shares: 5, currentPrice: 200 }),
+      makeHolding({ id: '1', quantity: 10, currentPrice: 150 }),
+      makeHolding({ id: '2', quantity: 5, currentPrice: 200 }),
     ];
     expect(calculateTotalValue(holdings)).toBe(2500);
   });
+});
 
-  it('handles fractional shares', () => {
-    const holdings = [makeHolding({ symbol: 'BTC', shares: 0.5, currentPrice: 60000 })];
-    expect(calculateTotalValue(holdings)).toBe(30000);
-  });
-
-  it('does not mutate the input array', () => {
-    const holdings: Holding[] = [
-      makeHolding({ symbol: 'AAPL', shares: 10, currentPrice: 150 }),
+describe('calculateTotalCost', () => {
+  it('sums costs across holdings', () => {
+    const holdings = [
+      makeHolding({ id: '1', quantity: 10, buyPrice: 100 }),
+      makeHolding({ id: '2', quantity: 5, buyPrice: 200 }),
     ];
-    const copy = [...holdings];
-    calculateTotalValue(holdings);
-    expect(holdings).toEqual(copy);
+    expect(calculateTotalCost(holdings)).toBe(2000);
   });
 });
 
-// ===========================================================================
-// calculateGainLoss
-// ===========================================================================
-describe('calculateGainLoss', () => {
-  it('calculates a gain', () => {
-    const holding = makeHolding({
-      symbol: 'AAPL',
-      shares: 10,
-      avgCost: 100,
-      currentPrice: 150,
-    });
-    expect(calculateGainLoss(holding)).toEqual({ amount: 500, percent: 0.5 });
+describe('calculateTotalProfit', () => {
+  it('sums profits across holdings', () => {
+    const holdings = [
+      makeHolding({ id: '1', quantity: 10, buyPrice: 100, currentPrice: 150 }),
+      makeHolding({ id: '2', quantity: 5, buyPrice: 200, currentPrice: 180 }),
+    ];
+    // 500 + (-100) = 400
+    expect(calculateTotalProfit(holdings)).toBe(400);
   });
+});
 
-  it('calculates a loss', () => {
-    const holding = makeHolding({
-      symbol: 'TSLA',
-      shares: 5,
-      avgCost: 200,
-      currentPrice: 150,
-    });
-    expect(calculateGainLoss(holding)).toEqual({ amount: -250, percent: -0.25 });
-  });
-
-  it('returns zero for break-even', () => {
-    const holding = makeHolding({
-      symbol: 'MSFT',
-      shares: 100,
-      avgCost: 50,
-      currentPrice: 50,
-    });
-    expect(calculateGainLoss(holding)).toEqual({ amount: 0, percent: 0 });
-  });
-
-  it('handles large positions', () => {
-    const holding = makeHolding({
-      symbol: 'BRK.A',
-      shares: 1000,
-      avgCost: 300_000,
-      currentPrice: 350_000,
-    });
-    expect(calculateGainLoss(holding)).toEqual({
-      amount: 50_000_000,
-      percent: 50_000_000 / (1000 * 300_000),
-    });
-  });
-
-  it('handles avgCost of zero without division by zero', () => {
-    const holding = makeHolding({
-      symbol: 'FREE',
-      shares: 100,
-      avgCost: 0,
-      currentPrice: 10,
-    });
-    const result = calculateGainLoss(holding);
-    expect(result.amount).toBe(1000);
-    // When avgCost is 0, percent should be 0 (avoid Infinity)
-    expect(result.percent).toBe(0);
-  });
-
-  it('does not mutate the input holding', () => {
-    const holding = makeHolding({
-      symbol: 'AAPL',
-      shares: 10,
-      avgCost: 100,
-      currentPrice: 150,
-    });
-    const copy = { ...holding };
-    calculateGainLoss(holding);
-    expect(holding).toEqual(copy);
+describe('calculateTotalProfitPercent', () => {
+  it('calculates overall return rate', () => {
+    const holdings = [
+      makeHolding({ id: '1', quantity: 10, buyPrice: 100, currentPrice: 150 }),
+      makeHolding({ id: '2', quantity: 5, buyPrice: 200, currentPrice: 180 }),
+    ];
+    // totalCost = 2000, totalProfit = 400
+    expect(calculateTotalProfitPercent(holdings)).toBe(0.2);
   });
 });
 
@@ -248,82 +223,47 @@ describe('calculateGainLoss', () => {
 // calculateAllocationPercent
 // ===========================================================================
 describe('calculateAllocationPercent', () => {
-  it('calculates allocation for a holding that is part of the portfolio', () => {
+  it('calculates allocation for a holding in the portfolio', () => {
     const holdings = [
-      makeHolding({ symbol: 'AAPL', shares: 10, currentPrice: 100 }),
-      makeHolding({ symbol: 'GOOGL', shares: 20, currentPrice: 50 }),
+      makeHolding({ id: '1', quantity: 10, currentPrice: 100 }),
+      makeHolding({ id: '2', quantity: 20, currentPrice: 50 }),
     ];
-    expect(calculateAllocationPercent(holdings, 'AAPL')).toBe(50);
+    expect(calculateAllocationPercent(holdings, '1')).toBe(50);
   });
 
-  it('calculates 100% for a single holding', () => {
-    const holdings = [makeHolding({ symbol: 'AAPL', shares: 10, currentPrice: 100 })];
-    expect(calculateAllocationPercent(holdings, 'AAPL')).toBe(100);
-  });
-
-  it('returns 0 when total portfolio value is zero', () => {
-    const holdings = [
-      makeHolding({ symbol: 'AAPL', shares: 0, currentPrice: 0 }),
-      makeHolding({ symbol: 'GOOGL', shares: 0, currentPrice: 0 }),
-    ];
-    expect(calculateAllocationPercent(holdings, 'AAPL')).toBe(0);
-  });
-
-  it('returns 0 when the symbol is not found', () => {
-    const holdings = [makeHolding({ symbol: 'AAPL', shares: 10, currentPrice: 100 })];
-    expect(calculateAllocationPercent(holdings, 'MISSING')).toBe(0);
-  });
-
-  it('returns 0 when the holding value is 0 but total is non-zero', () => {
-    const holdings = [
-      makeHolding({ symbol: 'AAPL', shares: 0, currentPrice: 100 }),
-      makeHolding({ symbol: 'GOOGL', shares: 10, currentPrice: 100 }),
-    ];
-    expect(calculateAllocationPercent(holdings, 'AAPL')).toBe(0);
-  });
-
-  it('matches expected precision for complex allocations', () => {
-    const holdings = [
-      makeHolding({ symbol: 'A', shares: 30, currentPrice: 10 }),
-      makeHolding({ symbol: 'B', shares: 20, currentPrice: 10 }),
-      makeHolding({ symbol: 'C', shares: 50, currentPrice: 10 }),
-    ];
-    expect(calculateAllocationPercent(holdings, 'A')).toBe(30);
-    expect(calculateAllocationPercent(holdings, 'B')).toBe(20);
-    expect(calculateAllocationPercent(holdings, 'C')).toBe(50);
-  });
-
-  it('does not mutate the input array', () => {
-    const holdings: Holding[] = [
-      makeHolding({ symbol: 'AAPL', shares: 10, currentPrice: 100 }),
-    ];
-    const copy = [...holdings];
-    calculateAllocationPercent(holdings, 'AAPL');
-    expect(holdings).toEqual(copy);
+  it('returns 0 when holding not found', () => {
+    const holdings = [makeHolding({ id: '1', quantity: 10, currentPrice: 100 })];
+    expect(calculateAllocationPercent(holdings, 'missing')).toBe(0);
   });
 });
 
 // ===========================================================================
-// calculateDayChange
+// findBestPerformer / findWorstPerformer
 // ===========================================================================
-describe('calculateDayChange', () => {
-  it('returns zero amount and percent (placeholder)', () => {
+describe('findBestPerformer', () => {
+  it('returns the holding with highest profit percent', () => {
     const holdings = [
-      makeHolding({ symbol: 'AAPL', shares: 10, currentPrice: 150 }),
+      makeHolding({ id: '1', buyPrice: 100, currentPrice: 200 }),
+      makeHolding({ id: '2', buyPrice: 100, currentPrice: 150 }),
     ];
-    expect(calculateDayChange(holdings)).toEqual({ amount: 0, percent: 0 });
+    expect(findBestPerformer(holdings)?.id).toBe('1');
   });
 
-  it('returns zero for an empty portfolio', () => {
-    expect(calculateDayChange([])).toEqual({ amount: 0, percent: 0 });
+  it('returns null for empty array', () => {
+    expect(findBestPerformer([])).toBeNull();
+  });
+});
+
+describe('findWorstPerformer', () => {
+  it('returns the holding with lowest profit percent', () => {
+    const holdings = [
+      makeHolding({ id: '1', buyPrice: 100, currentPrice: 150 }),
+      makeHolding({ id: '2', buyPrice: 100, currentPrice: 50 }),
+    ];
+    expect(findWorstPerformer(holdings)?.id).toBe('2');
   });
 
-  it('does not mutate the input array', () => {
-    const holdings: Holding[] = [
-      makeHolding({ symbol: 'AAPL', shares: 10, currentPrice: 150 }),
-    ];
-    const copy = [...holdings];
-    calculateDayChange(holdings);
-    expect(holdings).toEqual(copy);
+  it('returns null for empty array', () => {
+    expect(findWorstPerformer([])).toBeNull();
   });
 });

@@ -4,100 +4,104 @@ import type { Holding } from '../types';
 // Formatting Functions
 // ---------------------------------------------------------------------------
 
-/**
- * Format a number as USD currency.
- * Example: formatCurrency(1234.5) → "$1,234.50"
- */
 export function formatCurrency(value: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
+  return (
+    '¥' +
+    value.toLocaleString('zh-CN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+  );
 }
 
-/**
- * Format a decimal as a signed percentage with one decimal place.
- * The input is a ratio (e.g. 0.123 → "+12.3%").
- * Example: formatPercent(0.123) → "+12.3%", formatPercent(-0.051) → "-5.1%"
- */
 export function formatPercent(value: number): string {
-  if (value === 0) {
-    return '0.0%';
-  }
-  const pct = (value * 100).toFixed(1);
+  if (value === 0) return '0.00%';
+  const pct = (value * 100).toFixed(2);
   return value > 0 ? `+${pct}%` : `${pct}%`;
 }
 
-/**
- * Format an ISO date string as a human-readable date.
- * Example: formatDate("2024-01-15") → "Jan 15, 2024"
- */
 export function formatDate(dateStr: string): string {
   const date = new Date(dateStr + 'T00:00:00');
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
+  return new Intl.DateTimeFormat('zh-CN', {
     year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
   }).format(date);
 }
 
 // ---------------------------------------------------------------------------
-// Calculation Functions
+// Per-holding Calculations
 // ---------------------------------------------------------------------------
 
-/**
- * Calculate the total current value of all holdings (sum of shares × currentPrice).
- */
+export function calculateMarketValue(holding: Holding): number {
+  return holding.currentPrice * holding.quantity;
+}
+
+export function calculateCost(holding: Holding): number {
+  return holding.buyPrice * holding.quantity;
+}
+
+export function calculateProfit(holding: Holding): number {
+  return calculateMarketValue(holding) - calculateCost(holding);
+}
+
+export function calculateProfitPercent(holding: Holding): number {
+  if (holding.buyPrice === 0) return 0;
+  return (holding.currentPrice - holding.buyPrice) / holding.buyPrice;
+}
+
+// ---------------------------------------------------------------------------
+// Portfolio-level Calculations
+// ---------------------------------------------------------------------------
+
 export function calculateTotalValue(holdings: Holding[]): number {
-  return holdings.reduce(
-    (sum, h) => sum + h.shares * h.currentPrice,
-    0,
-  );
+  return holdings.reduce((sum, h) => sum + calculateMarketValue(h), 0);
+}
+
+export function calculateTotalCost(holdings: Holding[]): number {
+  return holdings.reduce((sum, h) => sum + calculateCost(h), 0);
+}
+
+export function calculateTotalProfit(holdings: Holding[]): number {
+  return holdings.reduce((sum, h) => sum + calculateProfit(h), 0);
+}
+
+export function calculateTotalProfitPercent(holdings: Holding[]): number {
+  const totalCost = calculateTotalCost(holdings);
+  if (totalCost === 0) return 0;
+  return calculateTotalProfit(holdings) / totalCost;
 }
 
 /**
- * Calculate the gain/loss for a single holding.
- * Returns { amount: (currentPrice - avgCost) × shares, percent: (currentPrice - avgCost) / avgCost }.
- * If avgCost is 0, percent is returned as 0 to avoid division by zero.
- */
-export function calculateGainLoss(
-  holding: Holding,
-): { amount: number; percent: number } {
-  const amount = (holding.currentPrice - holding.avgCost) * holding.shares;
-  const percent =
-    holding.avgCost === 0
-      ? 0
-      : (holding.currentPrice - holding.avgCost) / holding.avgCost;
-  return { amount, percent };
-}
-
-/**
- * Calculate what percentage of the total portfolio value a holding represents (0-100).
- * Returns 0 if the total portfolio value is zero or the symbol is not found.
+ * Allocation percentage for a single holding (0-100).
  */
 export function calculateAllocationPercent(
   holdings: Holding[],
-  symbol: string,
+  holdingId: string,
 ): number {
   const total = calculateTotalValue(holdings);
-  if (total === 0) {
-    return 0;
-  }
-  const holding = holdings.find((h) => h.symbol === symbol);
-  if (!holding) {
-    return 0;
-  }
-  return ((holding.shares * holding.currentPrice) / total) * 100;
+  if (total === 0) return 0;
+  const holding = holdings.find((h) => h.id === holdingId);
+  if (!holding) return 0;
+  return (calculateMarketValue(holding) / total) * 100;
 }
 
 /**
- * Calculate the total day change for the portfolio.
- * Currently a placeholder returning zero; extensible for real-time data later.
+ * Sort holdings by profit descending, return top performer.
  */
-export function calculateDayChange(
-  _holdings: Holding[],
-): { amount: number; percent: number } {
-  return { amount: 0, percent: 0 };
+export function findBestPerformer(holdings: Holding[]): Holding | null {
+  if (holdings.length === 0) return null;
+  return [...holdings].sort(
+    (a, b) => calculateProfitPercent(b) - calculateProfitPercent(a),
+  )[0];
+}
+
+/**
+ * Sort holdings by profit ascending, return worst performer.
+ */
+export function findWorstPerformer(holdings: Holding[]): Holding | null {
+  if (holdings.length === 0) return null;
+  return [...holdings].sort(
+    (a, b) => calculateProfitPercent(a) - calculateProfitPercent(b),
+  )[0];
 }

@@ -1,31 +1,35 @@
-export interface Holding {
-  id: string;
-  symbol: string;
-  name: string;
-  shares: number;
-  avgCost: number;
-  currentPrice: number;
+export type AssetType = 'stock' | 'fund';
+
+export interface DailyPrice {
+  date: string;
+  price: number;
 }
 
-export interface Transaction {
+export interface Holding {
   id: string;
-  date: string;
-  type: 'buy' | 'sell';
-  symbol: string;
-  shares: number;
-  price: number;
-  notes?: string;
+  code: string;
+  name: string;
+  type: AssetType;
+  buyPrice: number;
+  quantity: number;
+  buyDate: string;
+  currentPrice: number;
+  dailyPrices: DailyPrice[];
+}
+
+export interface MockAsset {
+  code: string;
+  name: string;
+  type: AssetType;
+  basePrice: number;
 }
 
 export interface PortfolioState {
   holdings: Holding[];
-  transactions: Transaction[];
 }
 
 export type PortfolioAction =
   | { type: 'ADD_HOLDING'; payload: Holding }
-  | { type: 'REMOVE_HOLDING'; payload: string }
-  | { type: 'UPDATE_PRICE'; payload: { id: string; currentPrice: number } }
-  | { type: 'ADD_TRANSACTION'; payload: Transaction }
-  | { type: 'DELETE_TRANSACTION'; payload: string }
+  | { type: 'UPDATE_HOLDING'; payload: Holding }
+  | { type: 'DELETE_HOLDING'; payload: string }
   | { type: 'IMPORT_DATA'; payload: PortfolioState };

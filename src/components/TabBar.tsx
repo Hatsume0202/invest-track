@@ -25,7 +25,7 @@ const TabBar = ({ tabs, activeTab, onTabChange }: TabBarProps) => {
                   transition-colors duration-200
                   ${
                     isActive
-                      ? 'text-emerald-700'
+                      ? 'text-blue-700'
                       : 'text-gray-500 hover:text-gray-700'
                   }
                 `}
@@ -33,7 +33,7 @@ const TabBar = ({ tabs, activeTab, onTabChange }: TabBarProps) => {
                 {tab.label}
                 <span
                   className={`
-                    absolute bottom-0 left-0 right-0 h-0.5 bg-emerald-600
+                    absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600
                     transition-transform duration-200 ease-in-out
                     ${isActive ? 'scale-x-100' : 'scale-x-0'}
                   `}

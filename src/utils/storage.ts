@@ -6,16 +6,15 @@ export function loadState(): PortfolioState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw === null) {
-      return { holdings: [], transactions: [] };
+      return { holdings: [] };
     }
     const parsed = JSON.parse(raw) as PortfolioState;
-    // Basic shape validation
-    if (!Array.isArray(parsed.holdings) || !Array.isArray(parsed.transactions)) {
-      return { holdings: [], transactions: [] };
+    if (!Array.isArray(parsed.holdings)) {
+      return { holdings: [] };
     }
     return parsed;
   } catch {
-    return { holdings: [], transactions: [] };
+    return { holdings: [] };
   }
 }
 
@@ -23,6 +22,6 @@ export function saveState(state: PortfolioState): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // localStorage may be full or unavailable; silently ignore
+    // localStorage full or unavailable; silently ignore
   }
 }
