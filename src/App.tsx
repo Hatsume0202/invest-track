@@ -27,7 +27,7 @@ function App() {
     <Layout tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab}>
       <div
         key={activeTab}
-        className="transition-opacity duration-200 ease-in-out animate-fadeIn"
+        className="animate-fadeIn"
       >
         <ActiveComponent />
       </div>
